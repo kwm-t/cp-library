@@ -27,55 +27,58 @@ namespace kwm_t::data_structure {
  *
  * 制約:
  *   - op は冪等・結合則を満たす必要あり
+ *   - e() は単位元
  *
  * 区間:
  *   [l, r) 半開区間
  * verified
  *  https://judge.yosupo.jp/submission/365493
  */
-template <class T, T(*op)(T, T)>
+template <class T, T(*op)(T, T), T(*e)()>
 class SparseTable {
 private:
-    int n = 0;
-    int LOG = 0;
-    std::vector<std::vector<T>> table;
-    std::vector<int> log_table;
+	int n = 0;
+	int LOG = 0;
+	std::vector<std::vector<T>> table;
+	std::vector<int> log_table;
 
-    void build(const std::vector<T>& v) {
-        n = (int)v.size();
-        LOG = (n > 1) ? (32 - __builtin_clz(n)) : 1;
-
-        table.assign(LOG, std::vector<T>(n));
-        log_table.assign(n + 1, 0);
-
-        for (int i = 0; i < n; i++) {
-            table[0][i] = v[i];
-        }
-
-        for (int k = 1; k < LOG; k++) {
-            for (int i = 0; i + (1 << k) <= n; i++) {
-                table[k][i] = op(table[k - 1][i],
-                                 table[k - 1][i + (1 << (k - 1))]);
-            }
-        }
-
-        for (int i = 2; i <= n; i++) {
-            log_table[i] = log_table[i >> 1] + 1;
-        }
-    }
 public:
-    SparseTable() = default;
+	SparseTable() = default;
 
-    explicit SparseTable(const std::vector<T>& v) {
-        build(v);
-    }
+	explicit SparseTable(const std::vector<T>& v) {
+		build(v);
+	}
 
-    // query on [l, r)
-    T prod(int l, int r) const {
-        int len = r - l;
-        int k = log_table[len];
-        return op(table[k][l], table[k][r - (1 << k)]);
-    }
+	void build(const std::vector<T>& v) {
+		n = (int)v.size();
+		LOG = (n > 1) ? (32 - __builtin_clz(n)) : 1;
+
+		table.assign(LOG, std::vector<T>(n));
+		log_table.assign(n + 1, 0);
+
+		for (int i = 0; i < n; i++) {
+			table[0][i] = v[i];
+		}
+
+		for (int k = 1; k < LOG; k++) {
+			for (int i = 0; i + (1 << k) <= n; i++) {
+				table[k][i] = op(table[k - 1][i],
+					table[k - 1][i + (1 << (k - 1))]);
+			}
+		}
+
+		for (int i = 2; i <= n; i++) {
+			log_table[i] = log_table[i >> 1] + 1;
+		}
+	}
+
+	// query on [l, r)
+	T prod(int l, int r) const {
+		if (l >= r) return e();
+		int len = r - l;
+		int k = log_table[len];
+		return op(table[k][l], table[k][r - (1 << k)]);
+	}
 };
 
 } // namespace kwm_t::data_structure
