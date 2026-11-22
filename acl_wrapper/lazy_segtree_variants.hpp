@@ -220,6 +220,58 @@ struct RangeAffineRangeSum {
 	static std::vector<S> init(int n) { return std::vector<S>(n, { mint(0), 1 }); }
 };
 
+// ================= Affine Composition / Range Add B =================
+// verified 
+// https://www.share-oj.net/contests/162XrOEQ6tlbomZMB0mfRI/my-submissions/09nvff8TmyIptYwREgh9b6
+template<class T>
+struct AffineCompositionRangeAddB {
+	struct S {
+		T a, b, g;
+	};
+	using F = T;
+
+	static S op(S l, S r) {
+		return {
+			r.a * l.a,
+			r.a * l.b + r.b,
+			r.a * l.g + r.g
+		};
+	}
+
+	static S e() {
+		return { T(1), T(0), T(0) };
+	}
+
+	static S mapping(F f, S x) {
+		x.b += f * x.g;
+		return x;
+	}
+
+	static F composition(F f, F g) {
+		return f + g;
+	}
+
+	static F id() {
+		return T(0);
+	}
+
+	using lazy_segtree = atcoder::lazy_segtree<
+		S, op, e, F, mapping, composition, id
+	>;
+
+	static std::vector<S> init(const std::vector<std::pair<T, T>>& v) {
+		std::vector<S> res;
+		res.reserve(v.size());
+		for (const auto& [a, b] : v) {
+			res.push_back({ a, b, T(1) });
+		}
+		return res;
+	}
+
+	static std::vector<S> init(int n, T a = T(1), T b = T(0)) {
+		return std::vector<S>(n, { a, b, T(1) });
+	}
+};
 } // namespace kwm_t::aclwrapper
 
 #endif // KWM_T_ACLWRAPPER_LAZY_SEGTREE_VARIANTS_HPP
