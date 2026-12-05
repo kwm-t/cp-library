@@ -143,10 +143,3 @@ std::vector<T> zeta(int n, std::vector<T> z) {
 	return z;
 }
 ```
-
-### 補集合
-条件i,j,kがあって
-org_dp[i]=
-```
-
-```
