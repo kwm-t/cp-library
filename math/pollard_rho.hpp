@@ -11,7 +11,7 @@
 #include <random>
 #include <numeric>
 #include <cstdint>
-#include "base/integer.hpp"
+#include "base/int128_compat.hpp"
 #include "miller_rabin.hpp"
 
 namespace kwm_t::math {

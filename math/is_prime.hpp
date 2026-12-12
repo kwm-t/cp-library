@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "base/integer.hpp"
+#include "base/int128_compat.hpp"
 
 namespace kwm_t::math {
 
