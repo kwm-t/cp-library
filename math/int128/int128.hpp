@@ -1,23 +1,45 @@
 /**
- * @file integer.hpp
- * @brief 整数型に関する補助機能
+ * @file int128.hpp
+ * @brief MSVC環境用の128bit符号付き整数型
  * @author kwm_t
- * @see https://github.com/kwm-t/cp-library/blob/main/base/integer.hpp
+ * @see https://github.com/kwm-t/cp-library/blob/main/math/int128/int128.hpp
  */
-#ifndef KWM_T_BASE_INTEGER_HPP
-#define KWM_T_BASE_INTEGER_HPP
+#ifndef KWM_T_MATH_INT128_INT128_HPP
+#define KWM_T_MATH_INT128_INT128_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <string>
 #include <type_traits>
+#include <utility>
 
-namespace kwm_t {
-namespace base {
+namespace kwm_t::math {
 
 /**
  * @brief 128bit符号付き整数
- * @note MSVC環境用。2の補数表現を使用する。
+ *
+ * 典型用途:
+ *  MSVC環境で __int128 相当の整数演算を行う。
+ *
+ * 計算量:
+ *  - 加減算・比較・ビットシフト: O(1)
+ *  - 乗算: O(1)
+ *  - 除算・剰余: O(128)
+ *  - 文字列変換: O(128^2) を上限とする。
+ *
+ * 制約 / 注意:
+ *  - 2の補数表現を使用する。
+ *  - 128bitの範囲を超える演算は剰余 2^128 で扱う。
+ *  - 除数に0を指定しないこと。
+ *  - 右シフトは符号拡張を行う。負数の右シフト結果は算術右シフト。
+ *
+ * 使用例:
+ *  kwm_t::math::int128::Int128 x = 1;
+ *  x <<= 100;
+ *
+ * verified:
+ *  https://atcoder.jp/contests/abc488/submissions/81465450
  */
 class Int128 {
 private:
@@ -67,7 +89,7 @@ private:
         const ull low = (t << 32) | w0;
         const ull high = a1 * b1 + w2 + (t >> 32);
 
-        return {high, low};
+        return { high, low };
     }
 
     static void divmod_unsigned(
@@ -96,7 +118,8 @@ private:
 
                 if (i >= 64) {
                     q.hi |= ull(1) << (i - 64);
-                } else {
+                }
+                else {
                     q.lo |= ull(1) << i;
                 }
             }
@@ -155,7 +178,7 @@ public:
     // 乗算
 
     Int128& operator*=(const Int128& x) {
-        auto [h, l] = multiply_64(lo, x.lo);
+        const auto [h, l] = multiply_64(lo, x.lo);
         hi = h + hi * x.lo + lo * x.hi;
         lo = l;
         return *this;
@@ -222,7 +245,7 @@ public:
         return !(a < b);
     }
 
-    // 複合代入
+    // インクリメント・デクリメント
 
     Int128& operator++() {
         return *this += 1;
@@ -290,6 +313,10 @@ public:
         is >> s;
 
         if (!is) return is;
+        if (s.empty()) {
+            is.setstate(std::ios::failbit);
+            return is;
+        }
 
         bool neg = false;
         std::size_t i = 0;
@@ -297,6 +324,11 @@ public:
         if (s[i] == '+' || s[i] == '-') {
             neg = s[i] == '-';
             ++i;
+        }
+
+        if (i == s.size()) {
+            is.setstate(std::ios::failbit);
+            return is;
         }
 
         Int128 res = 0;
@@ -312,10 +344,68 @@ public:
         x = neg ? -res : res;
         return is;
     }
+
+    // ビットシフト
+
+    Int128& operator<<=(int n) {
+        if (n <= 0) return *this;
+        if (n >= 128) {
+            hi = 0;
+            lo = 0;
+        }
+        else if (n >= 64) {
+            hi = lo << (n - 64);
+            lo = 0;
+        }
+        else {
+            hi = (hi << n) | (lo >> (64 - n));
+            lo <<= n;
+        }
+        return *this;
+    }
+
+    Int128& operator>>=(int n) {
+        if (n <= 0) return *this;
+        if (n >= 128) {
+            const ull fill = negative(*this) ? ~ull(0) : 0;
+            hi = fill;
+            lo = fill;
+        }
+        else if (n >= 64) {
+            lo = static_cast<ull>(
+                static_cast<long long>(hi) >> (n - 64)
+            );
+            hi = negative(*this) ? ~ull(0) : 0;
+        }
+        else {
+            lo = (lo >> n) | (hi << (64 - n));
+            hi = static_cast<ull>(
+                static_cast<long long>(hi) >> n
+            );
+        }
+        return *this;
+    }
+
+    friend Int128 operator<<(Int128 a, int n) {
+        return a <<= n;
+    }
+
+    friend Int128 operator>>(Int128 a, int n) {
+        return a >>= n;
+    }
 };
 
 /**
  * @brief 最大公約数
+ *
+ * 計算量:
+ *  O(log min(|a|, |b|)) 回の剰余演算。
+ *
+ * 制約 / 注意:
+ *  - 128bitの最小値の絶対値は符号付き128bitに表現できない。
+ *
+ * verified:
+ *  未verified
  */
 inline Int128 gcd(Int128 a, Int128 b) {
     if (a < 0) a = -a;
@@ -331,6 +421,15 @@ inline Int128 gcd(Int128 a, Int128 b) {
 
 /**
  * @brief 最小公倍数
+ *
+ * 計算量:
+ *  O(log min(|a|, |b|)) 回の剰余演算。
+ *
+ * 制約 / 注意:
+ *  - 結果が128bit符号付き整数の範囲に収まること。
+ *
+ * verified:
+ *  未verified
  */
 inline Int128 lcm(Int128 a, Int128 b) {
     if (a == 0 || b == 0) return 0;
@@ -339,52 +438,37 @@ inline Int128 lcm(Int128 a, Int128 b) {
 
 /**
  * @brief 絶対値
+ *
+ * 制約 / 注意:
+ *  - 128bitの最小値の絶対値は符号付き128bitに表現できない。
+ *
+ * verified:
+ *  未verified
  */
 inline Int128 abs(Int128 x) {
     return x < 0 ? -x : x;
 }
 
 /**
- * @brief min
+ * @brief 2つの値の最小値
+ *
+ * verified:
+ *  未verified
  */
 inline Int128 min(Int128 a, Int128 b) {
     return a < b ? a : b;
 }
 
 /**
- * @brief max
+ * @brief 2つの値の最大値
+ *
+ * verified:
+ *  未verified
  */
 inline Int128 max(Int128 a, Int128 b) {
     return a < b ? b : a;
 }
 
-} // namespace base
-} // namespace kwm_t
+} // namespace kwm_t::math::int128
 
-/**
- * @brief ローカル環境用(MSC)int128
- */
-#ifdef _MSC_VER
-// using int128 = long long;
-using int128 = kwm_t::base::Int128;
-#else
-using int128 = __int128;
-std::ostream& operator<<(std::ostream& dest, int128 value) {
-	if (value == 0) {
-		return dest << 0;
-	}
-	if (value < 0) {
-		dest << '-';
-		value = -value;
-	}
-	char buffer[128];
-	char* p = end(buffer);
-	while (value > 0) {
-		*--p = '0' + (value % 10);
-		value /= 10;
-	}
-	return dest.write(p, end(buffer) - p);
-}
-#endif
-
-#endif // KWM_T_BASE_INTEGR_HPP
+#endif // KWM_T_MATH_INT128_INT128_HPP
