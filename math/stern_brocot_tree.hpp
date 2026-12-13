@@ -38,7 +38,8 @@ public:
 		T p, q, r, s;
 
 		Node(T p = 0, T q = 1, T r = 1, T s = 0)
-			: p(p), q(q), r(r), s(s) {}
+			: p(p), q(q), r(r), s(s) {
+		}
 
 		static Node root() {
 			return Node();
@@ -199,6 +200,90 @@ public:
 		}
 
 		return node;
+	}
+
+	/**
+	 * @brief 分母の和が max_sum を初めて超える区間を探索
+	 *
+	 * judge は単調性を持ち、ある alpha (> 1) を境に true / false が切り替わる。
+	 *
+	 * p/q < alpha < r/s, r*q - p*s == 1
+	 * を満たす Node のうち、
+	 * q + s > max_sum となる最初の Node を返す。
+	 *
+	 * Node::num() / Node::den() が探索対象の有理数。
+	 *
+	 * @param judge 単調判定関数
+	 * @param max_sum 分母の和の上限
+	 *
+	 * 計算量: O(log(max_sum) + 連分数展開の長さ)
+	 * verified
+	 * https://atcoder.jp/contests/abc488/submissions/81471950
+	 */
+	static Node search_den_sum(
+		const std::function<bool(T, T)>& judge,
+		T max_sum
+	) {
+		assert(max_sum >= 1);
+
+		Node node;
+
+		bool j01 = judge(0, 1);
+		bool j10 = judge(1, 0);
+		assert(j01 != j10);
+
+		while (true) {
+			T sum = node.den();
+			if (sum > max_sum) return node;
+
+			bool cur = judge(node.num(), node.den());
+			bool left = cur ^ j01;
+
+			// left: 上側の分母が node.q ずつ増える
+			// right: 下側の分母が node.s ずつ増える
+			T coef = left ? node.q : node.s;
+
+			T lo = 0, hi;
+
+			if (coef > 0) {
+				// 分母の和が初めて max_sum を超えるステップ数
+				hi = (max_sum - sum) / coef + 1;
+
+				Node nxt = Node::child(node, hi, left);
+				if (judge(nxt.num(), nxt.den()) == cur) {
+					return nxt;
+				}
+			}
+			else {
+				// 分母の和が増えない方向。
+				// 判定が切り替わるまで指数的に探索する。
+				hi = 1;
+				while (true) {
+					Node nxt = Node::child(node, hi, left);
+					if (judge(nxt.num(), nxt.den()) != cur) break;
+
+					lo = hi;
+					assert(hi <= std::numeric_limits<T>::max() / 2);
+					hi *= 2;
+				}
+			}
+
+			// 判定が切り替わる最初のステップを二分探索
+			while (hi - lo > 1) {
+				T mid = lo + (hi - lo) / 2;
+				Node nxt = Node::child(node, mid, left);
+
+				if (judge(nxt.num(), nxt.den()) == cur) {
+					lo = mid;
+				}
+				else {
+					hi = mid;
+				}
+			}
+
+			// 判定が切り替わったノードへ進む
+			node = Node::child(node, hi, left);
+		}
 	}
 
 private:
