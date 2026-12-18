@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <cstdlib>
 
-#include "point.hpp"
+ #include "point.hpp"
 
 /**
  * @brief Line utilities (integer normalized form)
@@ -30,7 +30,7 @@
  *   a = 0 かつ b > 0
  *   a = b = 0 の場合は c >= 0
  *
- * 同一直線なら必ず同じ (a,b,c) を返す。
+ * 同一直線なら必ず同じ (a,b,c) を返す。  
  */
 
 namespace kwm_t::geometry {
@@ -145,6 +145,96 @@ has_intersection(const std::tuple<T, T, T>& l1,
 }
 
 /**
+ * @brief 線分と直線が交点を持つか判定
+ *
+ * 直線 ax + by + c = 0 と線分 p1-p2 の交差判定。
+ * 線分の端点が直線上にある場合も true。
+ *
+ * @tparam T 整数型
+ *
+ * @param line 直線の係数 (a,b,c)
+ * @param p1 線分の端点
+ * @param p2 線分の端点
+ *
+ * @return 交点を持つ場合 true
+ *
+ * 計算量:
+ *   O(1)
+ */
+template<class T>
+inline bool
+has_intersection(
+	const std::tuple<T, T, T>& line,
+	const Point<T>& p1,
+	const Point<T>& p2) {
+
+	static_assert(std::is_integral_v<T>, "T must be integral");
+
+	const auto& [a, b, c] = line;
+
+	const T f1 = a * p1.x + b * p1.y + c;
+	const T f2 = a * p2.x + b * p2.y + c;
+
+	return
+		(f1 <= 0 && f2 >= 0) ||
+		(f1 >= 0 && f2 <= 0);
+}
+
+/**
+ * @brief 2線分が交点を持つか判定
+ *
+ * 線分 p1-p2 と q1-q2 の交差判定。
+ * 端点での接触や、線分が重なる場合も true。
+ *
+ * @tparam T 整数型
+ *
+ * @param p1,p2 1つ目の線分の端点
+ * @param q1,q2 2つ目の線分の端点
+ *
+ * @return 交点を持つ場合 true
+ *
+ * 計算量:
+ *   O(1)
+ */
+template<class T>
+inline bool
+has_intersection(
+	const Point<T>& p1,
+	const Point<T>& p2,
+	const Point<T>& q1,
+	const Point<T>& q2) {
+
+	static_assert(std::is_integral_v<T>, "T must be integral");
+
+	auto cross = [](const Point<T>& a,
+		const Point<T>& b,
+		const Point<T>& c) -> T {
+		return (b.x - a.x) * (c.y - a.y)
+			- (b.y - a.y) * (c.x - a.x);
+	};
+
+	T c1 = cross(p1, p2, q1);
+	T c2 = cross(p1, p2, q2);
+	T c3 = cross(q1, q2, p1);
+	T c4 = cross(q1, q2, p2);
+
+	if (c1 == 0 && c2 == 0 && c3 == 0 && c4 == 0) {
+		auto overlap = [](T a, T b, T c, T d) {
+			if (a > b) std::swap(a, b);
+			if (c > d) std::swap(c, d);
+			return std::max(a, c) <= std::min(b, d);
+		};
+
+		return overlap(p1.x, p2.x, q1.x, q2.x) &&
+			overlap(p1.y, p2.y, q1.y, q2.y);
+	}
+
+	return
+		((c1 <= 0 && c2 >= 0) || (c1 >= 0 && c2 <= 0)) &&
+		((c3 <= 0 && c4 >= 0) || (c3 >= 0 && c4 <= 0));
+}
+
+/**
  * @brief 全点が同一直線上にあるか判定
  *
  * 点数が 0,1,2 の場合は true を返す。
@@ -192,6 +282,87 @@ is_collinear(const std::vector<Point<T>>& points) {
 	}
 
 	return true;
+}
+
+/**
+ * @brief 点と線分の最小距離の2乗（分子・分母）
+ *
+ * 線分 a-b と点 p の最小距離の2乗を分数で返す。
+ *
+ * 戻り値 {num, den} は num / den を表す。
+ * 線分の端点が最短点の場合は den = 1。
+ *
+ * @tparam T 整数型
+ *
+ * @param a,b 線分の端点
+ * @param p 点
+ *
+ * @return 最小距離の2乗 {分子, 分母}
+ *
+ * 計算量:
+ *   O(1)
+ */
+template<class T>
+inline std::pair<T, T>
+min_dist2_segment_point(
+	const Point<T>& a,
+	const Point<T>& b,
+	const Point<T>& p) {
+
+	static_assert(std::is_integral_v<T>, "T must be integral");
+
+	const Point<T> v = b - a;
+	const Point<T> w = p - a;
+
+	const T len2 = v.norm2();
+	const T dot = w.dot(v);
+
+	// 線分が点に退化
+	if (len2 == 0) {
+		return { p.dist(a), 1 };
+	}
+
+	// 射影が a より手前
+	if (dot <= 0) {
+		return { p.dist(a), 1 };
+	}
+
+	// 射影が b より先
+	if (dot >= len2) {
+		return { p.dist(b), 1 };
+	}
+
+	// 射影が線分内部
+	const T cr = v.cross(w);
+
+	return { cr * cr, len2 };
+}
+
+/**
+ * @brief 点と線分の最大距離の2乗
+ *
+ * 線分 a-b と点 p の最大距離の2乗を返す。
+ *
+ * @tparam T 整数型
+ *
+ * @param a,b 線分の端点
+ * @param p 点
+ *
+ * @return 最大距離の2乗
+ *
+ * 計算量:
+ *   O(1)
+ */
+template<class T>
+inline T
+max_dist2_segment_point(
+	const Point<T>& a,
+	const Point<T>& b,
+	const Point<T>& p) {
+
+	static_assert(std::is_integral_v<T>, "T must be integral");
+
+	return std::max(p.dist(a), p.dist(b));
 }
 
 } // namespace kwm_t::geometry
