@@ -195,6 +195,15 @@ public:
 			}
 		}
 	}
+
+	std::vector<std::pair<T, T>>ranges() {
+		std::vector<std::pair<T, T>> ret;
+		for (auto [l, r] : ranges_) {
+			if (l == -TINF && l == TINF) continue;
+			ret.emplace_back(l, r);
+		}
+		return ret;
+	}
 };
 
 
