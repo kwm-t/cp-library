@@ -43,7 +43,7 @@ namespace kwm_t::algorithm::dp {
  *   bool ok = (dp[8] != -1);
  *
  * verified:
- * 未verified
+ *  https://atcoder.jp/contests/ndpc/submissions/81641429
  */
 inline std::vector<int> subset_sum_linear(const std::vector<int>& a) {
     int n = static_cast<int>(a.size());
