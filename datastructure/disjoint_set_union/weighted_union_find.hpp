@@ -92,7 +92,7 @@ template <typename T,
 		}
 
 		/**
-		 * @brief 矛盾しているか
+		 * @brief 矛盾しているかac
 		 */
 		bool is_invalid(int v) {
 			return ng[leader(v)];
