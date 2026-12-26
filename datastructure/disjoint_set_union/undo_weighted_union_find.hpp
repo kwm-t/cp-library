@@ -7,25 +7,26 @@
 #ifndef KWM_T_DATA_STRUCTURE_DISJOINT_SET_UNION_UNDO_WEIGHTED_UNION_FIND_HPP
 #define KWM_T_DATA_STRUCTURE_DISJOINT_SET_UNION_UNDO_WEIGHTED_UNION_FIND_HPP
 
+#include <algorithm>
 #include <vector>
 #include <utility>
 
-/**
- * @brief Undo可能 ポテンシャル付きUnion-Find
- *
- * 典型用途:
- *   - Undo付き差分制約
- *   - オフライン動的連結性 + 重み
- *
- * 計算量
- *   - merge / undo : O(1)
- *   - leader / diff : O(log N)
- *
- * 注意
- *   - 経路圧縮は行わない
- * verify
- *  - https://atcoder.jp/contests/awc0100/submissions/76973907
- */
+ /**
+  * @brief Undo可能 ポテンシャル付きUnion-Find
+  *
+  * 典型用途:
+  *   - Undo付き差分制約
+  *   - オフライン動的連結性 + 重み
+  *
+  * 計算量
+  *   - merge / undo : O(1)
+  *   - leader / diff : O(log N)
+  *
+  * 注意
+  *   - 経路圧縮は行わない
+  * verify
+  *  - https://atcoder.jp/contests/awc0100/submissions/76973907
+  */
 
 namespace kwm_t::data_structure::disjoint_set_union {
 
@@ -40,7 +41,8 @@ public:
 		: n(n),
 		par_or_size(n, -1),
 		weight(n, e()),
-		ng(n, false) {}
+		ng(n, false) {
+	}
 
 	int leader(int v) const {
 		while (par_or_size[v] >= 0) v = par_or_size[v];
@@ -122,6 +124,29 @@ public:
 		while ((int)history.size() > snap) undo();
 	}
 
+	std::vector<std::vector<int>> groups() {
+		std::vector<int> leader_buf(n), group_size(n);
+		for (int i = 0; i < n; i++) {
+			leader_buf[i] = leader(i);
+			group_size[leader_buf[i]]++;
+		}
+
+		std::vector<std::vector<int>> result(n);
+		for (int i = 0; i < n; i++) {
+			result[i].reserve(group_size[i]);
+		}
+		for (int i = 0; i < n; i++) {
+			result[leader_buf[i]].push_back(i);
+		}
+
+		result.erase(
+			std::remove_if(result.begin(), result.end(),
+				[](const std::vector<int>& v) { return v.empty(); }),
+			result.end());
+
+		return result;
+	}
+
 private:
 	struct History {
 		int ru;
@@ -134,7 +159,8 @@ private:
 		bool ng_rv;
 
 		History(int ru, int par_ru, bool ng_ru, int rv, int par_rv, T weight_rv, bool ng_rv)
-			: ru(ru), par_ru(par_ru), ng_ru(ng_ru), rv(rv), par_rv(par_rv), weight_rv(weight_rv), ng_rv(ng_rv) {}
+			: ru(ru), par_ru(par_ru), ng_ru(ng_ru), rv(rv), par_rv(par_rv), weight_rv(weight_rv), ng_rv(ng_rv) {
+		}
 	};
 
 	int n;

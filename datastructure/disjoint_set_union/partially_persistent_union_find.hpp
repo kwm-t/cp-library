@@ -12,32 +12,32 @@
 #include <algorithm>
 #include <cstdlib>
 
-/**
- * @brief 部分永続Union-Find
- *
- * 典型用途:
- *   - 時刻付き連結判定
- *   - 2頂点がいつ連結になったか
- *   - 過去時点での連結成分サイズ取得
- *   - 過去時点での連結成分列挙
- *
- * 計算量:
- *   merge: O(log N)
- *   leader: O(log N)
- *   size: O(log N)
- *   merge_time: O(log N)
- *   group: O(|set| log N)
- *
- * 制約 / 注意:
- *   - パス圧縮は使えない
- *   - union by size 必須
- *   - 時刻は unite ごとに +1
- *
- * verified:
- *   - https://atcoder.jp/contests/code-thanks-festival-2017/submissions/75190727
- *   - https://atcoder.jp/contests/agc002/submissions/75190869
- *   - https://atcoder.jp/contests/past202004-open/submissions/75191053
- */
+ /**
+  * @brief 部分永続Union-Find
+  *
+  * 典型用途:
+  *   - 時刻付き連結判定
+  *   - 2頂点がいつ連結になったか
+  *   - 過去時点での連結成分サイズ取得
+  *   - 過去時点での連結成分列挙
+  *
+  * 計算量:
+  *   merge: O(log N)
+  *   leader: O(log N)
+  *   size: O(log N)
+  *   merge_time: O(log N)
+  *   group: O(|set| log N)
+  *
+  * 制約 / 注意:
+  *   - パス圧縮は使えない
+  *   - union by size 必須
+  *   - 時刻は unite ごとに +1
+  *
+  * verified:
+  *   - https://atcoder.jp/contests/code-thanks-festival-2017/submissions/75190727
+  *   - https://atcoder.jp/contests/agc002/submissions/75190869
+  *   - https://atcoder.jp/contests/past202004-open/submissions/75191053
+  */
 namespace kwm_t::data_structure::disjoint_set_union {
 
 class PartiallyPersistentUnionFind {
@@ -160,6 +160,26 @@ public:
 		while (cur != rx) {
 			res.push_back(cur);
 			cur = find_next(t, cur);
+		}
+
+		return res;
+	}
+
+	/**
+	 * @brief 時刻 t における連結成分ごとの頂点一覧
+	 * @return 各連結成分の頂点一覧
+	 */
+	std::vector<std::vector<int>> groups(long long t) const {
+		std::vector<std::vector<int>> res;
+		std::vector<bool> used(N, false);
+
+		for (int i = 0; i < N; i++) {
+			if (used[i]) continue;
+
+			std::vector<int> g = group(t, i);
+			for (int v : g) used[v] = true;
+
+			res.push_back(std::move(g));
 		}
 
 		return res;
