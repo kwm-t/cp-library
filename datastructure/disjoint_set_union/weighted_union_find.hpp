@@ -75,7 +75,7 @@ template <typename T,
 			par_or_size[rv] = ru;
 			weight[rv] = w;
 
-			ng[ru] = ng[ru] | ng[rv];
+			ng[ru] = ng[ru] || ng[rv];
 			return true;
 		}
 
